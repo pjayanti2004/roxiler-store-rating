@@ -1,5 +1,6 @@
 const express = require('express');
 const cors = require('cors');
+const db = require('./config/db');
 const authRoutes = require('./routes/authRoutes');
 const adminRoutes = require('./routes/adminRoutes');
 const storeRoutes = require('./routes/storeRoutes');
@@ -12,8 +13,17 @@ const corsOrigin = process.env.CORS_ORIGIN || 'http://localhost:5173';
 app.use(cors({ origin: corsOrigin }));
 app.use(express.json());
 
-app.get('/api/health', (req, res) => {
-  res.status(200).json({ status: 'ok' });
+app.get('/api/health', async (req, res) => {
+  try {
+    await db.testConnection();
+    return res.status(200).json({ status: 'ok', database: 'connected' });
+  } catch (err) {
+    console.error(
+      'Health check failed:',
+      err && err.code ? err.code : err && err.message ? err.message : 'Unknown error'
+    );
+    return res.status(503).json({ status: 'error', database: 'unavailable' });
+  }
 });
 
 app.use('/api/auth', authRoutes);

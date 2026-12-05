@@ -17,23 +17,19 @@ async function upsertUserRating({ userId, storeId, rating }) {
     }
 
     const [existingRows] = await connection.query(
-      'SELECT id FROM ratings WHERE user_id = ? AND store_id = ? LIMIT 1 FOR UPDATE',
+      'SELECT id FROM ratings WHERE user_id = ? AND store_id = ? LIMIT 1',
       [userId, storeId]
     );
 
-    let created = false;
-    if (existingRows.length > 0) {
-      await connection.query(
-        'UPDATE ratings SET rating = ? WHERE id = ?',
-        [rating, existingRows[0].id]
-      );
-    } else {
-      created = true;
-      await connection.query(
-        'INSERT INTO ratings (user_id, store_id, rating) VALUES (?, ?, ?)',
-        [userId, storeId, rating]
-      );
-    }
+    const [upsertResult] = await connection.query(
+      `INSERT INTO ratings (user_id, store_id, rating)
+       VALUES (?, ?, ?) AS new_rating
+       ON DUPLICATE KEY UPDATE
+         rating = new_rating.rating`,
+      [userId, storeId, rating]
+    );
+
+    const created = existingRows.length === 0 && upsertResult.affectedRows === 1;
 
     const [savedRows] = await connection.query(
       `SELECT id, store_id, rating, created_at, updated_at
